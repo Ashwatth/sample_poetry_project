@@ -1,0 +1,53 @@
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.10
+    commands:
+      - echo "Installing Poetry..."
+      - pip install --upgrade pip
+      - pip install poetry==1.8.0
+      - poetry --version
+      
+  pre_build:
+    commands:
+      - echo "Installing project dependencies..."
+      - poetry config virtualenvs.in-project true
+      - poetry install --no-interaction --no-ansi
+      
+  build:
+    commands:
+      - echo "Running code formatters and linters..."
+      - poetry run black --check sample_poetry_project tests
+      - poetry run flake8 sample_poetry_project tests --max-line-length=88 --extend-ignore=E203,W503
+      - echo "Running type checking..."
+      - poetry run mypy sample_poetry_project --ignore-missing-imports
+      - echo "Running the sample code..."
+      - poetry run python -c "from sample_poetry_project import greet; greet('CodeBuild')"
+      - poetry run python -c "from sample_poetry_project.calculator import add, multiply; print(f'2 + 3 = {add(2, 3)}'); print(f'4 * 5 = {multiply(4, 5)}')"
+      
+  post_build:
+    commands:
+      - echo "Running unit tests with coverage..."
+      - poetry run pytest -v --cov=sample_poetry_project --cov-report=term --cov-report=xml --cov-report=html
+      - echo "Building distribution packages..."
+      - poetry build
+      - echo "Build completed successfully!"
+
+reports:
+  pytest_reports:
+    files:
+      - 'coverage.xml'
+    file-format: 'COBERTURAXML'
+
+artifacts:
+  files:
+    - 'dist/**/*'
+    - 'htmlcov/**/*'
+    - 'coverage.xml'
+  name: sample-poetry-project-artifacts
+
+cache:
+  paths:
+    - '.venv/**/*'
